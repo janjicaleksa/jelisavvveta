@@ -28,6 +28,7 @@
   var servicesInner = servicesSection.querySelector(".services-inner");
   var servicesArch = document.getElementById("services-arch");
   var servicesPhoto = document.getElementById("services-photo");
+  var homeSection = document.getElementById("home");
   var contactSection = document.getElementById("contact");
 
   var PDF_ARCH = "data/portf/arch_JelisavetaDjokovic_portfolio.pdf";
@@ -87,7 +88,7 @@
     });
   }
 
-  function makeLink(link) {
+  function makeLink(link, label) {
     var a = document.createElement("a");
     a.href = link.href || "#";
     a.textContent = link.text || link.href || "";
@@ -95,6 +96,12 @@
       a.target = "_blank";
       a.rel = "noopener noreferrer";
     }
+    a.addEventListener("click", function () {
+      track("contact_click", {
+        link_label: label || "",
+        link_url: link.href || "",
+      });
+    });
     return a;
   }
 
@@ -119,7 +126,7 @@
         if (index > 0) {
           value.appendChild(document.createTextNode(" / "));
         }
-        value.appendChild(makeLink(link));
+        value.appendChild(makeLink(link, item.label));
       });
       wrap.appendChild(value);
 
@@ -442,6 +449,78 @@
     return clamp((h * 0.55 - rect.top) / (h * 0.45), 0, 1);
   }
 
+  // The four screens are sections of one page, so Analytics only hears
+  // about them if we say when each one fills the screen. An empty
+  // analyticsId, or opening the site on localhost, leaves this off.
+  var SECTIONS = [
+    { el: homeSection, path: "/#home", title: "Home" },
+    { el: gallerySection, path: "/#gallery", title: "Gallery" },
+    { el: servicesSection, path: "/#services", title: "Services" },
+    { el: contactSection, path: "/#contact", title: "Contact" },
+  ];
+  var currentSectionPath = "";
+
+  function track(eventName, params) {
+    if (typeof window.gtag !== "function") {
+      return;
+    }
+    window.gtag("event", eventName, params);
+  }
+
+  function setupAnalytics() {
+    var id = typeof SITE.analyticsId === "string" ? SITE.analyticsId.trim() : "";
+    var host = location.hostname;
+    if (!id || host === "localhost" || host === "127.0.0.1") {
+      return;
+    }
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () {
+      window.dataLayer.push(arguments);
+    };
+    window.gtag("js", new Date());
+    window.gtag("config", id, { send_page_view: false });
+    var script = document.createElement("script");
+    script.async = true;
+    script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id);
+    document.head.appendChild(script);
+  }
+
+  function sectionVisibleHeight(el) {
+    var rect = el.getBoundingClientRect();
+    var top = Math.max(0, rect.top);
+    var bottom = Math.min(window.innerHeight, rect.bottom);
+    return Math.max(0, bottom - top);
+  }
+
+  function trackSection() {
+    var best = null;
+    var bestHeight = 0;
+    SECTIONS.forEach(function (section) {
+      if (!section.el) {
+        return;
+      }
+      var height = sectionVisibleHeight(section.el);
+      if (height > bestHeight) {
+        bestHeight = height;
+        best = section;
+      }
+    });
+    // More than half the screen. At the line between two sections neither
+    // one wins, so the page view stays on the section already counted.
+    if (!best || bestHeight <= window.innerHeight * 0.5) {
+      return;
+    }
+    if (best.path === currentSectionPath) {
+      return;
+    }
+    currentSectionPath = best.path;
+    track("page_view", {
+      page_title: best.title,
+      page_path: best.path,
+      page_location: location.origin + best.path,
+    });
+  }
+
   function onScroll() {
     if (!introDone) {
       layoutLabels(0, 0, 0, false);
@@ -473,6 +552,8 @@
     } else if (contactVisible <= 0.15) {
       contactPhoto.classList.remove("is-revealed");
     }
+
+    trackSection();
   }
 
   // Discovers 01.jpg, 02.jpg, … in a folder and hands each loaded image
@@ -531,6 +612,9 @@
   }
 
   function openPdf(pdfPath) {
+    track("portfolio_click", {
+      portfolio: pdfPath.indexOf("arch_") !== -1 ? "architecture" : "photography",
+    });
     window.open(pdfPath, "_blank", "noopener,noreferrer");
   }
 
@@ -764,6 +848,7 @@
   }
 
   applyConfig();
+  setupAnalytics();
   bindHomeLinks();
   setupGalleries();
   layoutLabels(0, 0, 0, false);

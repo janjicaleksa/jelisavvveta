@@ -6,6 +6,7 @@
  * contact details. Save the file and refresh the browser (Ctrl+R / Cmd+R).
  */
 window.SITE = {
+  analyticsId: "G-JJBQHBZN0T",
   /**
    * Body font for every word on the site.
    *   "courier"    — Courier New (default; shipped with the site, same on every device)
