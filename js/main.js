@@ -88,6 +88,26 @@
     });
   }
 
+  function contactLinkName(link, label) {
+    var href = link.href || "";
+    if (/^mailto:/i.test(href)) {
+      return "Email";
+    }
+    if (/instagram\.com/i.test(href)) {
+      return "Instagram";
+    }
+    if (/^tel:\+381/i.test(href)) {
+      return "Serbia phone";
+    }
+    if (/^tel:\+39/i.test(href)) {
+      return "Italy phone";
+    }
+    if (label) {
+      return label.charAt(0).toUpperCase() + label.slice(1);
+    }
+    return link.text || href;
+  }
+
   function makeLink(link, label) {
     var a = document.createElement("a");
     a.href = link.href || "#";
@@ -98,7 +118,7 @@
     }
     a.addEventListener("click", function () {
       track("contact_click", {
-        link_label: label || "",
+        link_label: contactLinkName(link, label),
         link_url: link.href || "",
       });
     });
@@ -613,7 +633,7 @@
 
   function openPdf(pdfPath) {
     track("portfolio_click", {
-      portfolio: pdfPath.indexOf("arch_") !== -1 ? "architecture" : "photography",
+      portfolio: pdfPath.indexOf("arch_") !== -1 ? "Architecture" : "Photography",
     });
     window.open(pdfPath, "_blank", "noopener,noreferrer");
   }
